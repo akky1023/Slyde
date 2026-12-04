@@ -11,6 +11,9 @@ import net.neomenia.inputcore.*;
 import java.util.*;
 
 public final class GlideKeyboardView extends FrameLayout {
+    private static final long SIDE_KEY_REPEAT_DELAY_MS=380;
+    private static final long SIDE_KEY_REPEAT_INTERVAL_MS=65;
+
     public interface Listener {
         void text(String raw, boolean japanese);
         void action(String action);
@@ -199,6 +202,17 @@ public final class GlideKeyboardView extends FrameLayout {
         }
     }
     private boolean isSettings(Stroke stroke){return stroke.startSide==-1&&stroke.startRow==0&&(page!=0||japanese);}
+    private void startSideKeyRepeat(Stroke stroke){
+        stroke.repeat=new Runnable(){
+            @Override public void run(){
+                if(touches.get(stroke.pointerId)!=stroke||!touches.isFirst(stroke)||touches.active().size()!=1)return;
+                stroke.repeating=true;
+                sideAction(stroke.startSide,stroke.startRow);
+                handler.postDelayed(this,SIDE_KEY_REPEAT_INTERVAL_MS);
+            }
+        };
+        handler.postDelayed(stroke.repeat,SIDE_KEY_REPEAT_DELAY_MS);
+    }
     private String caseText(String s){return shift.upper()?s.toUpperCase(Locale.ROOT):s;}
     private void commitConsonantVowel(){
         if(!isJapanese()||touches.active().size()!=2)return;
@@ -223,14 +237,13 @@ public final class GlideKeyboardView extends FrameLayout {
             samplePointers(event);
             float x=event.getX(index),y=event.getY(index);
             Stroke stroke=new Stroke(event.getPointerId(index),x<left()?-1:x>=right()?1:0,(x<left()&&y>=2*rh())?3:Math.min(3,Math.max(0,(int)(y/rh()))),x,y);
-            // Once a second finger joins, deletion is committed in the same press order as text.
+            // A second finger ends auto-repeat and keeps pending actions in press order.
             for(Stroke held:touches.active())if(held.repeat!=null)handler.removeCallbacks(held.repeat);
             if(touches.start(stroke.pointerId,stroke)){
                 add(stroke,x,y);
-                if(touches.active().size()==1&&stroke.startSide==1&&stroke.startRow==0){
-                    stroke.repeat=new Runnable(){public void run(){
-                        if(touches.get(stroke.pointerId)==stroke&&touches.isFirst(stroke)&&touches.active().size()==1){listener.action("delete");stroke.repeating=true;handler.postDelayed(this,65);}
-                    }};handler.postDelayed(stroke.repeat,380);
+                boolean repeatableSideKey=stroke.startSide!=0&&(stroke.startRow==1||(stroke.startSide==1&&stroke.startRow==0));
+                if(touches.active().size()==1&&repeatableSideKey){
+                    startSideKeyRepeat(stroke);
                 }
                 if(touches.active().size()==1&&isSettings(stroke)){
                     stroke.repeat=()->{

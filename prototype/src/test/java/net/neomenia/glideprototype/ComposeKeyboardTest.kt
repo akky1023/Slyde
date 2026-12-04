@@ -146,6 +146,54 @@ class ComposeKeyboardTest {
         compose.runOnIdle { assertEquals(listOf("settings"), actions) }
     }
 
+    @Test fun cursorArrowsTapOnceAndRepeatOnlyWhileHeld() {
+        mount()
+        for ((x, direction) in listOf(27f to "left", 333f to "right")) {
+            val finger = intArrayOf(7)
+            tap(x, 87f)
+            compose.runOnIdle {
+                assertEquals(listOf(direction), actions)
+                actions.clear()
+            }
+            event(MotionEvent.ACTION_DOWN, finger, x, 87f)
+            compose.runOnIdle {
+                val clock = shadowOf(Looper.getMainLooper())
+                clock.idleFor(Duration.ofMillis(300))
+                assertTrue(actions.isEmpty())
+                clock.idleFor(Duration.ofMillis(210))
+                assertEquals(List(3) { direction }, actions)
+            }
+            event(MotionEvent.ACTION_UP, finger, x, 87f)
+            compose.runOnIdle {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+                assertEquals(List(3) { direction }, actions)
+                actions.clear()
+            }
+        }
+    }
+
+    @Test fun cursorRepeatStopsWhenFingerSlidesOrTouchIsCancelled() {
+        mount()
+        val finger = intArrayOf(7)
+        for (stop in listOf(MotionEvent.ACTION_MOVE, MotionEvent.ACTION_CANCEL)) {
+            event(MotionEvent.ACTION_DOWN, finger, 27f, 87f)
+            compose.runOnIdle {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(380))
+                assertEquals(listOf("left"), actions)
+            }
+            event(stop, finger, 27f, 150f)
+            compose.runOnIdle {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+                assertEquals(listOf("left"), actions)
+            }
+            if (stop == MotionEvent.ACTION_MOVE) event(MotionEvent.ACTION_UP, finger, 27f, 150f)
+            compose.runOnIdle {
+                assertEquals(listOf("left"), actions)
+                actions.clear()
+            }
+        }
+    }
+
     @Test
     @Config(qualifiers = "w360dp-h800dp-night")
     fun floatingDarkKeyboardUsesMatchingVisualAndTouchWidths() {
