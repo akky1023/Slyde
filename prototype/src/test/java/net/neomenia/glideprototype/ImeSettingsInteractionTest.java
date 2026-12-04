@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.os.Looper;
 import android.text.InputType;
 import android.view.*;
+import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import java.time.Duration;
@@ -168,6 +169,41 @@ public class ImeSettingsInteractionTest {
             assertTrue(prefs.getBoolean("savedJapaneseInputMode", false));
         } finally {
             controller.destroy();
+        }
+    }
+
+    @Test public void hidingForThreeMinutesResetsRememberedModeAndShift() {
+        Context context = RuntimeEnvironment.getApplication();
+        SharedPreferences prefs = rememberLatinMode();
+        prefs.edit().putBoolean("resetInputModeAfterThreeMinutes", true).apply();
+        EditorInfo info = textEditor("first.app", 1);
+        BaseInputConnection input = new BaseInputConnection(new View(context), true);
+        KeyboardSession session = new KeyboardSession(context, null, null);
+        try {
+            session.start(input, info);
+            View root = session.view();
+            layout(root);
+            GlideKeyboardView keyboard = find(root, GlideKeyboardView.class);
+            assertFalse(keyboard.isJapanese());
+            tapShift(keyboard);
+
+            session.finish();
+            prefs.edit().putLong("inputModeHiddenAt", System.currentTimeMillis() - 120_000).apply();
+            session.start(input, info);
+            assertFalse(keyboard.isJapanese());
+            assertTrue(keyboard.visualState().upper());
+            assertFalse(keyboard.visualState().caps());
+
+            tapShift(keyboard);
+            assertTrue(keyboard.visualState().caps());
+            session.finish();
+            prefs.edit().putLong("inputModeHiddenAt", System.currentTimeMillis() - 180_000).apply();
+            session.start(input, info);
+            assertTrue(keyboard.isJapanese());
+            assertFalse(keyboard.visualState().upper());
+            assertFalse(keyboard.visualState().caps());
+        } finally {
+            session.destroy();
         }
     }
 
