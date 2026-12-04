@@ -1,14 +1,19 @@
 package net.neomenia.glideprototype;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Looper;
+import android.text.InputType;
 import android.view.*;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -84,6 +89,146 @@ public class ImeSettingsInteractionTest {
     private void layout(View root){
         root.measure(View.MeasureSpec.makeMeasureSpec(400,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(600,View.MeasureSpec.AT_MOST));
         root.layout(0,0,root.getMeasuredWidth(),root.getMeasuredHeight());
+    }
+    @Test public void fieldChangesResetShiftOnlyWhenEnabledAndKeepRememberedMode() {
+        SharedPreferences prefs = rememberLatinMode();
+        prefs.edit().putBoolean(InputPreferences.KEY_RESET_INPUT_MODE_ON_APP_CHANGE, false).apply();
+        var controller = Robolectric.buildService(GlideInputMethodService.class).create();
+        GlideInputMethodService service = controller.get();
+        try {
+            EditorInfo first = textEditor("first.app", 1);
+            View root = service.onCreateInputView();
+            startInput(service, first, false);
+            layout(root);
+            GlideKeyboardView keyboard = find(root, GlideKeyboardView.class);
+
+            tapShift(keyboard);
+            assertTrue(keyboard.visualState().upper());
+            assertFalse(keyboard.visualState().caps());
+            startInput(service, textEditor("first.app", 1), true);
+            assertTrue(keyboard.visualState().upper());
+            service.onFinishInputView(false);
+            service.onStartInputView(first, false);
+            assertTrue(keyboard.visualState().upper());
+
+            EditorInfo second = textEditor("first.app", 2);
+            startInput(service, second, false);
+            assertFalse(keyboard.visualState().upper());
+            assertFalse(keyboard.isJapanese());
+            assertFalse(prefs.getBoolean("savedJapaneseInputMode", true));
+
+            tapShift(keyboard);
+            tapShift(keyboard);
+            assertTrue(keyboard.visualState().caps());
+            service.onFinishInputView(true);
+            startInput(service, textEditor("second.app", 2), false);
+            assertTrue(keyboard.visualState().caps());
+            assertFalse(keyboard.isJapanese());
+
+            prefs.edit().putBoolean(InputPreferences.KEY_RESET_SHIFT_ON_EDITOR_CHANGE, false).apply();
+            startInput(service, textEditor("second.app", 3), false);
+            assertTrue(keyboard.visualState().caps());
+            assertFalse(keyboard.isJapanese());
+            assertFalse(prefs.getBoolean("savedJapaneseInputMode", true));
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    @Test public void appChangesResetRememberedModeAndShiftEvenWithFieldResetDisabled() {
+        SharedPreferences prefs = rememberLatinMode();
+        prefs.edit().putBoolean(InputPreferences.KEY_RESET_SHIFT_ON_EDITOR_CHANGE, false).apply();
+        var controller = Robolectric.buildService(GlideInputMethodService.class).create();
+        GlideInputMethodService service = controller.get();
+        try {
+            View root = service.onCreateInputView();
+            startInput(service, textEditor("first.app", 1), false);
+            layout(root);
+            GlideKeyboardView keyboard = find(root, GlideKeyboardView.class);
+            assertFalse(keyboard.isJapanese());
+            tapShift(keyboard);
+            tapShift(keyboard);
+            assertTrue(keyboard.visualState().caps());
+
+            startInput(service, textEditor("second.app", 1), false);
+            assertTrue(keyboard.isJapanese());
+            assertFalse(keyboard.visualState().upper());
+            assertFalse(keyboard.visualState().caps());
+            assertTrue(prefs.getBoolean("savedJapaneseInputMode", false));
+
+            touch(keyboard, MotionEvent.ACTION_DOWN, 20, keyboard.getHeight() - 10);
+            touch(keyboard, MotionEvent.ACTION_UP, 20, keyboard.getHeight() - 10);
+            tapShift(keyboard);
+            assertTrue(keyboard.visualState().upper());
+            assertFalse(prefs.getBoolean("savedJapaneseInputMode", true));
+            EditorInfo email = textEditor("third.app", 1);
+            email.inputType |= InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS;
+            startInput(service, email, true);
+            assertFalse(keyboard.isJapanese());
+            assertFalse(keyboard.visualState().upper());
+            assertTrue(prefs.getBoolean("savedJapaneseInputMode", false));
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    @Test public void hidingForThreeMinutesResetsRememberedModeAndShift() {
+        Context context = RuntimeEnvironment.getApplication();
+        SharedPreferences prefs = rememberLatinMode();
+        prefs.edit().putBoolean("resetInputModeAfterThreeMinutes", true).apply();
+        EditorInfo info = textEditor("first.app", 1);
+        BaseInputConnection input = new BaseInputConnection(new View(context), true);
+        KeyboardSession session = new KeyboardSession(context, null, null);
+        try {
+            session.start(input, info);
+            View root = session.view();
+            layout(root);
+            GlideKeyboardView keyboard = find(root, GlideKeyboardView.class);
+            assertFalse(keyboard.isJapanese());
+            tapShift(keyboard);
+
+            session.finish();
+            prefs.edit().putLong("inputModeHiddenAt", System.currentTimeMillis() - 120_000).apply();
+            session.start(input, info);
+            assertFalse(keyboard.isJapanese());
+            assertTrue(keyboard.visualState().upper());
+            assertFalse(keyboard.visualState().caps());
+
+            tapShift(keyboard);
+            assertTrue(keyboard.visualState().caps());
+            session.finish();
+            prefs.edit().putLong("inputModeHiddenAt", System.currentTimeMillis() - 180_000).apply();
+            session.start(input, info);
+            assertTrue(keyboard.isJapanese());
+            assertFalse(keyboard.visualState().upper());
+            assertFalse(keyboard.visualState().caps());
+        } finally {
+            session.destroy();
+        }
+    }
+
+    private static SharedPreferences rememberLatinMode() {
+        SharedPreferences prefs = InputPreferences.get(RuntimeEnvironment.getApplication());
+        prefs.edit().clear().putBoolean("zenzEnabled", false).putBoolean("rememberInputMode", true)
+                .putBoolean("savedJapaneseInputMode", false).apply();
+        return prefs;
+    }
+
+    private static void startInput(GlideInputMethodService service, EditorInfo info, boolean restarting) {
+        service.onStartInput(info, restarting);
+        service.onStartInputView(info, restarting);
+    }
+
+    private static EditorInfo textEditor(String packageName, int fieldId) {
+        EditorInfo info = new EditorInfo();
+        info.packageName = packageName;
+        info.fieldId = fieldId;
+        info.inputType = InputType.TYPE_CLASS_TEXT;
+        return info;
+    }
+    private void tapShift(GlideKeyboardView keyboard){
+        touch(keyboard,MotionEvent.ACTION_DOWN,20,20);
+        touch(keyboard,MotionEvent.ACTION_UP,20,20);
     }
     @Test public void sessionRemembersTappedModeAcrossRecreationAndExpiresAfterHiding(){
         Context context=RuntimeEnvironment.getApplication();

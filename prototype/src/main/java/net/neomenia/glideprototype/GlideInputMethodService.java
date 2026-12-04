@@ -1,5 +1,6 @@
 package net.neomenia.glideprototype;
 
+import android.content.SharedPreferences;
 import android.inputmethodservice.InputMethodService;
 import android.view.View;
 import android.view.KeyEvent;
@@ -10,6 +11,7 @@ import androidx.core.view.WindowCompat;
 public final class GlideInputMethodService extends InputMethodService {
     private KeyboardSession session;
     private ImeComposeOwner composeOwner;
+    private String lastEditorPackage;
     @Override public void onCreate(){
         setTheme(android.R.style.Theme_Material_Light_NoActionBar);super.onCreate();
         composeOwner=new ImeComposeOwner();
@@ -50,6 +52,26 @@ public final class GlideInputMethodService extends InputMethodService {
     @Override public boolean onKeyDown(int keyCode,KeyEvent event){
         if(keyCode==KeyEvent.KEYCODE_BACK&&session!=null&&session.cancelLayoutEdit())return true;
         return super.onKeyDown(keyCode,event);
+    }
+    @Override public void onStartInput(EditorInfo info,boolean restarting){
+        super.onStartInput(info,restarting);
+        // Reopening the keyboard can call onStartInputView without changing the editor.
+        String editorPackage=info.packageName;
+        boolean appChanged=editorPackage!=null&&lastEditorPackage!=null&&!lastEditorPackage.equals(editorPackage);
+        if(editorPackage!=null)lastEditorPackage=editorPackage;
+        if(!appChanged&&restarting)return;
+
+        SharedPreferences preferences=InputPreferences.get(this);
+        boolean resetShift;
+        if(appChanged){
+            resetShift=InputPreferences.isResetInputModeOnAppChangeEnabled(preferences);
+            if(resetShift)new InputModeMemory(preferences).changed(true);
+        }else{
+            resetShift=InputPreferences.isResetShiftOnEditorChangeEnabled(preferences);
+        }
+        if(resetShift&&session!=null){
+            session.clearShift();
+        }
     }
     @Override public void onStartInputView(EditorInfo info,boolean restarting){
         super.onStartInputView(info,restarting);
