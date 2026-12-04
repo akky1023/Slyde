@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.5.0](https://github.com/akky1023/Slyde/compare/v1.4.0...v1.5.0) (2026-12-04)
+
+
+### Features
+
+* add shift reset setting on editor change ([1fb0092](https://github.com/akky1023/Slyde/commit/1fb0092997e49fca6cf070030c26665c4e1a5a90))
+* repeat cursor moves while holding arrows ([092dc16](https://github.com/akky1023/Slyde/commit/092dc1693b82cc5e9593c8dc47fba7ddedeb06e4))
+* split field and app input resets ([7d3776a](https://github.com/akky1023/Slyde/commit/7d3776a89e160113ecf36b29217ff1a979cdcc41))
+
+
+### Bug Fixes
+
+* clear shift on input mode timeout ([a38a8a0](https://github.com/akky1023/Slyde/commit/a38a8a0ead5d0fb9ba7fdb40d5a69043074cf828))
+
 ## [1.4.0](https://github.com/akky1023/Slyde/compare/v1.3.2...v1.4.0) (2026-11-10)
 
 
