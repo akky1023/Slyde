@@ -109,9 +109,14 @@ private fun InputSettings(state: SettingsState, navigate: (String) -> Unit) {
     PreferenceSwitch(state, "3分経過で日本語入力に戻す", "resetInputModeAfterThreeMinutes",
         enabled = state.boolean("rememberInputMode"))
     PreferenceSwitch(
-        state, "入力欄やアプリを切り替えたときにCapsLock・Shiftを解除する",
+        state, "入力欄の切り替え時にCapsLock/Shiftを解除",
         InputPreferences.KEY_RESET_SHIFT_ON_EDITOR_CHANGE,
         fallback = InputPreferences.DEFAULT_RESET_SHIFT_ON_EDITOR_CHANGE,
+    )
+    PreferenceSwitch(
+        state, "アプリの切り替え時に日本語入力に戻す",
+        InputPreferences.KEY_RESET_INPUT_MODE_ON_APP_CHANGE,
+        fallback = InputPreferences.DEFAULT_RESET_INPUT_MODE_ON_APP_CHANGE,
     )
     Heading("グライド入力")
     SettingsSlider("NAの判定を出しやすくする", 0, 100, 100 - state.int("naNyaBias", 50), step = 5) {

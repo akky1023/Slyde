@@ -109,6 +109,24 @@ class ComposeSettingsTest {
         }
     }
 
+    @Test fun fieldAndAppResetSwitchesAreEnabledByDefaultAndSaveIndependently() {
+        click("入力")
+        val fieldReset = "入力欄の切り替え時にCapsLock/Shiftを解除"
+        val appReset = "アプリの切り替え時に日本語入力に戻す"
+        compose.onNodeWithText(fieldReset).performScrollTo().assertIsOn()
+        compose.onNodeWithText(appReset).performScrollTo().assertIsOn()
+
+        click(fieldReset)
+        compose.onNodeWithText(appReset).assertIsOn()
+        click(appReset)
+        click(fieldReset)
+        compose.onNodeWithText(appReset).assertIsOff()
+        compose.runOnIdle {
+            assertTrue(pref(InputPreferences.KEY_RESET_SHIFT_ON_EDITOR_CHANGE))
+            assertFalse(pref(InputPreferences.KEY_RESET_INPUT_MODE_ON_APP_CHANGE, true))
+        }
+    }
+
     @Test fun glideOptionsAndLegacyParenthesesKeepTheirDefaults() {
         compose.runOnIdle { preferences.edit().putBoolean("openParenStyle", true).commit() }
         click("入力")
