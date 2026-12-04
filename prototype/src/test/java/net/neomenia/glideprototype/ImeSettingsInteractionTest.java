@@ -2,13 +2,16 @@ package net.neomenia.glideprototype;
 
 import android.content.Context;
 import android.os.Looper;
+import android.text.InputType;
 import android.view.*;
+import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -84,6 +87,67 @@ public class ImeSettingsInteractionTest {
     private void layout(View root){
         root.measure(View.MeasureSpec.makeMeasureSpec(400,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(600,View.MeasureSpec.AT_MOST));
         root.layout(0,0,root.getMeasuredWidth(),root.getMeasuredHeight());
+    }
+    @Test public void shiftResetFollowsEditorChangesAndPreference(){
+        var prefs=InputPreferences.get(RuntimeEnvironment.getApplication());
+        prefs.edit().clear().putBoolean("zenzEnabled",false).apply();
+        var controller=Robolectric.buildService(GlideInputMethodService.class).create();
+        GlideInputMethodService service=controller.get();
+        try{
+            EditorInfo first=latinEditor("first.app",1);
+            service.onStartInput(first,false);
+            View root=service.onCreateInputView();
+            service.onStartInputView(first,false);
+            layout(root);
+            GlideKeyboardView keyboard=find(root,GlideKeyboardView.class);
+
+            tapShift(keyboard);
+            assertTrue(keyboard.visualState().upper());
+            assertFalse(keyboard.visualState().caps());
+            service.onStartInput(first,true);
+            service.onStartInputView(first,true);
+            assertTrue(keyboard.visualState().upper());
+            service.onFinishInputView(false);
+            service.onStartInputView(first,false);
+            assertTrue(keyboard.visualState().upper());
+
+            EditorInfo second=latinEditor("first.app",2);
+            service.onStartInput(second,false);
+            service.onStartInputView(second,false);
+            assertFalse(keyboard.visualState().upper());
+
+            tapShift(keyboard);
+            tapShift(keyboard);
+            assertTrue(keyboard.visualState().caps());
+            service.onFinishInputView(true);
+            EditorInfo otherApp=latinEditor("second.app",2);
+            service.onStartInput(otherApp,false);
+            service.onStartInputView(otherApp,false);
+            assertFalse(keyboard.visualState().upper());
+            assertFalse(keyboard.visualState().caps());
+
+            prefs.edit().putBoolean(InputPreferences.KEY_RESET_SHIFT_ON_EDITOR_CHANGE,false).apply();
+            tapShift(keyboard);
+            service.onStartInput(first,false);
+            service.onStartInputView(first,false);
+            assertTrue(keyboard.visualState().upper());
+            assertFalse(keyboard.visualState().caps());
+            tapShift(keyboard);
+            service.onStartInput(second,false);
+            service.onStartInputView(second,false);
+            assertTrue(keyboard.visualState().caps());
+        }finally{controller.destroy();}
+    }
+    private static EditorInfo latinEditor(String packageName,int fieldId){
+        EditorInfo info=new EditorInfo();
+        info.packageName=packageName;
+        info.fieldId=fieldId;
+        info.inputType=InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS;
+        return info;
+    }
+    private void tapShift(GlideKeyboardView keyboard){
+        touch(keyboard,MotionEvent.ACTION_DOWN,20,20);
+        touch(keyboard,MotionEvent.ACTION_UP,20,20);
     }
     @Test public void sessionRemembersTappedModeAcrossRecreationAndExpiresAfterHiding(){
         Context context=RuntimeEnvironment.getApplication();

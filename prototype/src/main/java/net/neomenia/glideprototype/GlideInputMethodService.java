@@ -51,6 +51,13 @@ public final class GlideInputMethodService extends InputMethodService {
         if(keyCode==KeyEvent.KEYCODE_BACK&&session!=null&&session.cancelLayoutEdit())return true;
         return super.onKeyDown(keyCode,event);
     }
+    @Override public void onStartInput(EditorInfo info,boolean restarting){
+        super.onStartInput(info,restarting);
+        // Reopening the keyboard can call onStartInputView without changing the editor.
+        if(!restarting&&session!=null&&InputPreferences.isResetShiftOnEditorChangeEnabled(InputPreferences.get(this))){
+            session.clearShift();
+        }
+    }
     @Override public void onStartInputView(EditorInfo info,boolean restarting){
         super.onStartInputView(info,restarting);
         applyWindowColors();

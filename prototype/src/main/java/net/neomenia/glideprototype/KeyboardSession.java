@@ -106,9 +106,10 @@ final class KeyboardSession extends ContextWrapper implements GlideKeyboardView.
         generation++;clearCandidates();clearComposition();connection=input;editorInfo=info;
         privateField=net.neomenia.inputcore.EditorPolicy.isPassword(info.inputType);
         reloadSettings();
-        keyboard.resetMode(new InputModeMemory(getPreferences(0)).startLatin(info.inputType,System.currentTimeMillis()));
+        keyboard.startMode(new InputModeMemory(getPreferences(0)).startLatin(info.inputType,System.currentTimeMillis()));
         if(net.neomenia.inputcore.EditorPolicy.prefersNumbers(info.inputType))keyboard.showNumbers();
     }
+    void clearShift(){keyboard.clearShift();}
     void reloadSettings(){
         view.setBackgroundColor(ImeColors.from(this).surface());candidates.refreshColors();settings.refreshColors();
         keyboard.setComposeRendering(getPreferences(0).getBoolean("composeKeyboard",false));

@@ -110,7 +110,12 @@ public final class GlideKeyboardView extends FrameLayout {
     private float cw(){return (right()-left())/3;}
     private float rh(){return getHeight()/4f;}
     private String label(int index){String s=page==1?NUM[index]:page>=2?symbols[page-2][index]:KeyLayout.KEYS[index];return page==0?(japanese?s.toUpperCase(Locale.ROOT):caseText(s)):page>=2&&s.isEmpty()?"戻る":s;}
-    public void resetMode(boolean latin){cancelTouches();page=0;japanese=!latin;shift.reset();redraw();}
+    public void resetMode(boolean latin){shift.reset();startMode(latin);}
+    void startMode(boolean latin){cancelTouches();page=0;japanese=!latin;redraw();}
+    void clearShift(){
+        if(!shift.upper())return;
+        cancelTouches();shift.reset();redraw();
+    }
     public void showNumbers(){cancelTouches();page=1;redraw();}
     public void showLetters(){cancelTouches();page=0;redraw();}
     @Override protected void onMeasure(int width,int height){
