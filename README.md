@@ -14,6 +14,10 @@ Android 8.0以降のarm64-v8a／x86_64端末に対応．[Releases](https://githu
 
 [カスタム辞書](docs/USER_DICTIONARY.md)は設定の「変換」から管理できます．Mozc／Google日本語入力のテキスト辞書を取り込めます．
 
+## ClipClean
+
+私のプロジェクトの[ClipClean](https://github.com/akky1023/clipclean/)を組み込んでみています．一応デモなのでたいしてUIが見やすくないのですが，とりあえず使えはするはずです．使い方はそちらのREADMEを参照してください．
+
 ## 使用している技術・ライセンス
 
 Slyde本体は[MIT License](LICENSE)で公開しています．同梱の辞書・モデル・フォントなどには，それぞれのライセンスが適用されます．
@@ -27,9 +31,3 @@ Slyde本体は[MIT License](LICENSE)で公開しています．同梱の辞書�
 ## その他
 
 [ビルド・リリース手順](docs/RELEASE.md) · [フォント](docs/FONTS.md) · [入力記録ツール](docs/RECORDER.md)
-
-## ClipClean
-
-キーボードの設定メニューから「クリップボードのURLを整える」を選ぶと、コピー済みの対応URLから不要なパラメータを削除します。Androidの共有メニューでは「ClipClean で整理してコピー」を選べます。
-
-Slydeの設定にある「ClipClean（URLパラメータ整理）」から、サービスや削除ルールを編集できます。単体版の設定はJSONでエクスポートして取り込めます。「削除前に最終遷移先を確認する」は初期状態でオフです。有効にしたサービスでは、整理時にHTTPSでリダイレクト先を確認します。
