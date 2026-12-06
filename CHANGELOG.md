@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.7.0](https://github.com/akky1023/Slyde/compare/v1.6.0...v1.7.0) (2026-12-06)
+
+
+### Features
+
+* animate ClipClean parameter chips ([af799fc](https://github.com/akky1023/Slyde/commit/af799fce2a79d44db78143be3b1a20085bcc4cfe))
+* integrate ClipClean into Slyde settings ([2a70f1f](https://github.com/akky1023/Slyde/commit/2a70f1f73488fa148336bc9afbd63dd4c933fec7))
+* update ClipClean and simplify settings ([4dd9d83](https://github.com/akky1023/Slyde/commit/4dd9d833ae51c5f206678873753fc7fa82707930))
+
+
+### Bug Fixes
+
+* center ClipClean chip labels and ease motion ([57561d1](https://github.com/akky1023/Slyde/commit/57561d1ea7a0b2076d6a9a70d126cdf1079221b8))
+* equalize ClipClean chip spacing ([bb80629](https://github.com/akky1023/Slyde/commit/bb80629498b37ab348b852370e336ddc2e9d15aa))
+* simplify ClipClean rule settings ([f555976](https://github.com/akky1023/Slyde/commit/f555976c53b2559fe876160a4dd7f33a7bc577bb))
+
 ## [1.6.0](https://github.com/akky1023/Slyde/compare/v1.5.0...v1.6.0) (2026-12-06)
 
 
