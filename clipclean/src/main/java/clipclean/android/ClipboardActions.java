@@ -32,10 +32,6 @@ public final class ClipboardActions {
         cleanFromClipboard(context, new LocalSettings(context)::load);
     }
 
-    static void cleanFromClipboard(Context context, Settings settings) {
-        cleanFromClipboard(context, () -> settings);
-    }
-
     private static void cleanFromClipboard(Context context, Supplier<Settings> settings) {
         ClipboardManager clipboard = context.getSystemService(ClipboardManager.class);
         ClipData source;

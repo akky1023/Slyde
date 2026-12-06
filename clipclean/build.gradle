@@ -84,5 +84,5 @@ tasks.named('preBuild') {
 }
 
 dependencies {
-    implementation files(layout.buildDirectory.file('generated/bridge/classes.jar')).builtBy(unpackBridge)
+    api files(layout.buildDirectory.file('generated/bridge/classes.jar')).builtBy(unpackBridge)
 }

@@ -11,8 +11,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
+import org.robolectric.shadow.api.Shadow
+import clipclean.android.LocalSettings
+import clipclean.bridge.mobile.Mobile
+import clipclean.bridge.mobile.Settings
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = "w360dp-h800dp")
@@ -342,6 +348,26 @@ class ComposeSettingsTest {
         assertTrue(bounds.right < 800f)
     }
 
+    @Test
+    @Config(
+        qualifiers = "w360dp-h800dp-night",
+        shadows = [ClipCleanLocalSettingsShadow::class, ClipCleanMobileShadow::class, ClipCleanBridgeSettingsShadow::class],
+    )
+    fun clipCleanSettingsRenderInDarkMode() {
+        click("ClipClean（URLパラメータ整理）")
+        compose.onNodeWithText("ClipClean").assertIsDisplayed()
+        compose.onNodeWithText("コピーしたURLを自動で整理する").assertIsOff()
+        compose.onNodeWithText("文章や複数行に含まれるURLも整理する").assertIsOn()
+        capture("compose-settings-clipclean-dark")
+
+        click("共通設定")
+        compose.onNodeWithText("共通設定を編集").assertIsDisplayed()
+        back()
+        compose.onNodeWithText("ClipClean").assertIsDisplayed()
+        back()
+        compose.onNodeWithText("ClipClean（URLパラメータ整理）").assertHasClickAction()
+    }
+
     @Test fun largeTextKeepsSettingsAndBoardSaveReachable() {
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         compose.activityRule.scenario.recreate()
@@ -351,5 +377,30 @@ class ComposeSettingsTest {
         back(); click("表示")
         click("AI候補の「AI」を表示")
         compose.runOnIdle { assertFalse(pref("showAiBadges", true)) }
+    }
+}
+
+@Implements(LocalSettings::class)
+class ClipCleanLocalSettingsShadow {
+    @Implementation fun load(): Settings = Shadow.newInstanceOf(Settings::class.java)
+    @Implementation fun automaticallyCleanClipboard(): Boolean = false
+}
+
+@Implements(Mobile::class)
+class ClipCleanMobileShadow {
+    companion object {
+        @Implementation @JvmStatic fun __staticInitializer__() = Unit
+    }
+}
+
+@Implements(Settings::class)
+class ClipCleanBridgeSettingsShadow {
+    @Implementation fun __constructor__() = Unit
+    @Implementation fun embeddedUrls(): Boolean = true
+    @Implementation fun commonServiceParameterEntries(): String = ""
+    @Implementation fun commonServiceRemovesUnknown(): Boolean = false
+
+    companion object {
+        @Implementation @JvmStatic fun __staticInitializer__() = Unit
     }
 }

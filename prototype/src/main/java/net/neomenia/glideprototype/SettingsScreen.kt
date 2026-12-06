@@ -32,7 +32,16 @@ internal fun SettingsScreen(state: SettingsState, initialPage: String?, inputSta
     var page by rememberSaveable { mutableStateOf(normalizePage(initialPage)) }
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    val back = { page = if (page.startsWith("board")) "入力" else "" }
+    val clipClean = if (page.startsWith(ClipCleanPage.Home)) rememberClipCleanSettings() else null
+    val clipCleanService = clipClean?.service(page)
+    val back = {
+        page = when {
+            page.startsWith("board") -> "入力"
+            page == ClipCleanPage.Common || page == ClipCleanPage.Services -> ClipCleanPage.Home
+            clipCleanService != null -> ClipCleanPage.Services
+            else -> ""
+        }
+    }
     BackHandler(page.isNotEmpty(), back)
     Scaffold(
         topBar = {
@@ -40,7 +49,10 @@ internal fun SettingsScreen(state: SettingsState, initialPage: String?, inputSta
                 "" -> "キーボード設定"
                 "board0" -> "記号入力ボード1"
                 "board1" -> "記号入力ボード2"
-                else -> page
+                ClipCleanPage.Home -> stringResource(R.string.clipclean_title)
+                ClipCleanPage.Services -> stringResource(R.string.clipclean_service_list)
+                ClipCleanPage.Common -> stringResource(R.string.clipclean_common_service)
+                else -> clipCleanService?.name ?: page
             }) }, navigationIcon = {
                 if (page.isNotEmpty()) IconButton(onClick = back) {
                     Icon(painterResource(R.drawable.ic_back), "戻る")
@@ -72,9 +84,7 @@ internal fun SettingsScreen(state: SettingsState, initialPage: String?, inputSta
                             listOf("入力", "変換", "表示", "このアプリについて").forEach { name ->
                                 SettingsLink(name) { page = name }
                             }
-                            SettingsLink("ClipClean（URLパラメータ整理）") {
-                                context.startActivity(Intent(context, clipclean.android.MainActivity::class.java))
-                            }
+                            SettingsLink("ClipClean（URLパラメータ整理）") { page = ClipCleanPage.Home }
                         }
                         "入力" -> InputSettings(state) { page = it }
                         "変換" -> ConversionSettings(state)
@@ -89,6 +99,9 @@ internal fun SettingsScreen(state: SettingsState, initialPage: String?, inputSta
                             SettingsLink("制作者情報") { dialog = "author" }
                         }
                         "board0", "board1" -> SymbolBoardSettings(state, page.last().digitToInt()) { page = "入力" }
+                        else -> if (clipClean != null) {
+                            ClipCleanSettings(page, clipClean, clipCleanService) { page = it }
+                        }
                     }
                     Spacer(Modifier.height(16.dp))
                 }
@@ -99,7 +112,7 @@ internal fun SettingsScreen(state: SettingsState, initialPage: String?, inputSta
 }
 
 internal fun normalizePage(page: String?): String = page?.takeIf {
-    it in setOf("入力", "変換", "表示", "このアプリについて", "board0", "board1")
+    it in setOf("入力", "変換", "表示", "このアプリについて", "board0", "board1", ClipCleanPage.Home)
 } ?: ""
 
 @OptIn(ExperimentalMaterial3Api::class)
