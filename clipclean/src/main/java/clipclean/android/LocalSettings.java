@@ -10,10 +10,19 @@ import clipclean.bridge.mobile.Settings;
 
 final class LocalSettings {
     private static final String KEY = "settings";
+    private static final String AUTO_CLEAN = "auto_clean_clipboard";
     private final SharedPreferences preferences;
 
     LocalSettings(Context context) {
         preferences = context.getSharedPreferences("clipclean", Context.MODE_PRIVATE);
+    }
+
+    boolean automaticallyCleanClipboard() {
+        return preferences.getBoolean(AUTO_CLEAN, false);
+    }
+
+    void setAutomaticallyCleanClipboard(boolean enabled) {
+        preferences.edit().putBoolean(AUTO_CLEAN, enabled).apply();
     }
 
     Settings load() {

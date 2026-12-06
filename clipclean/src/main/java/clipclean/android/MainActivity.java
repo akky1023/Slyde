@@ -87,6 +87,9 @@ public final class MainActivity extends Activity {
         clipboard.setText("クリップボードを整理");
         clipboard.setOnClickListener(view -> ClipboardActions.cleanFromClipboard(this, settings));
         content.addView(clipboard);
+        Switch automatic = addSwitch(content, getString(R.string.auto_clean_clipboard),
+                store.automaticallyCleanClipboard());
+        automatic.setOnCheckedChangeListener((button, checked) -> store.setAutomaticallyCleanClipboard(checked));
         addSwitch(content, "文章や複数行に含まれるURLも整理する", settings.embeddedUrls(),
                 Settings::withEmbeddedUrls);
 
@@ -411,16 +414,21 @@ public final class MainActivity extends Activity {
     }
 
     private void addSwitch(LinearLayout parent, String label, boolean selected, Toggle toggle) {
+        Switch row = addSwitch(parent, label, selected);
+        row.setOnCheckedChangeListener((button, checked) -> {
+            if (!update(current -> toggle.apply(current, checked))) render(scroll.getScrollY());
+        });
+    }
+
+    private Switch addSwitch(LinearLayout parent, String label, boolean selected) {
         Switch row = new Switch(this);
         row.setText(label);
         row.setMinHeight(dp(48));
         row.setSwitchPadding(dp(6));
         row.setChecked(selected);
-        row.setOnCheckedChangeListener((button, checked) -> {
-            if (!update(current -> toggle.apply(current, checked))) render(scroll.getScrollY());
-        });
         parent.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+        return row;
     }
 
     private void addRedirectCheckSwitch(LinearLayout parent, boolean selected, Toggle toggle) {
