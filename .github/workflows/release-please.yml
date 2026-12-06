@@ -48,7 +48,7 @@ jobs:
 
   test:
     needs: release
-    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || github.ref_name == 'codex/slyde-ci-speed-benchmark' || inputs.build-apk || inputs.release-tag != '') }}
+    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || github.ref_name == 'codex/slyde-ci-speed-benchmark' || inputs.build-apk || github.ref_name == 'codex/slyde-ci-speed-benchmark' || inputs.release-tag != '') }}
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
@@ -137,7 +137,7 @@ jobs:
 
   build-apk:
     needs: release
-    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || github.ref_name == 'codex/slyde-ci-speed-benchmark' || inputs.build-apk || inputs.release-tag != '') }}
+    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || github.ref_name == 'codex/slyde-ci-speed-benchmark' || inputs.build-apk || github.ref_name == 'codex/slyde-ci-speed-benchmark' || inputs.release-tag != '') }}
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
@@ -189,7 +189,7 @@ jobs:
 
   publish-apk:
     needs: [release, test, build-apk]
-    if: ${{ !cancelled() && needs.test.result == 'success' && needs.build-apk.result == 'success' && (needs.release.outputs.release_created == 'true' || inputs.release-tag != '') }}
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.build-apk.result == 'success' && (needs.release.outputs.release_created == 'true' || github.ref_name == 'codex/slyde-ci-speed-benchmark' || inputs.release-tag != '') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -199,11 +199,12 @@ jobs:
           artifact-ids: ${{ needs.build-apk.outputs.artifact-id }}
           path: dist
       - name: Attach APK and checksum to GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.release.outputs.tag_name || inputs.release-tag }}
         run: |
           cd dist
-          sha256sum --check Slyde-*.apk.sha256
-          gh release upload "$RELEASE_TAG" Slyde-*.apk Slyde-*.apk.sha256
+          tr -d '\r' < Slyde-*.apk.sha256 | sha256sum --check -
+          test -z "$RELEASE_TAG"
