@@ -5,13 +5,10 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -24,7 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -294,8 +290,6 @@ private fun ClipCleanServiceRow(name: String, onLongClick: (() -> Unit)? = null,
     }
 }
 
-private data class ClipCleanParameter(val name: String, val detail: String?, val removed: Boolean)
-
 @Composable
 private fun ClipCleanRules(
     state: ClipCleanSettingsState,
@@ -345,12 +339,13 @@ private fun ClipCleanRules(
         stringResource(R.string.clipclean_other_parameters_detail),
         removesUnknown,
     )
-    val allParameters = parameters + other
-    ClipCleanParameterGroup(stringResource(R.string.clipclean_remove_parameters), allParameters, true) { index ->
-        update { it.moveParameter(service, index.takeIf { index < parameters.size }, false) }
-    }
-    ClipCleanParameterGroup(stringResource(R.string.clipclean_keep_parameters), allParameters, false) { index ->
-        update { it.moveParameter(service, index.takeIf { index < parameters.size }, true) }
+    ClipCleanParameterGroups(
+        removeTitle = stringResource(R.string.clipclean_remove_parameters),
+        keepTitle = stringResource(R.string.clipclean_keep_parameters),
+        emptyLabel = stringResource(R.string.clipclean_no_parameters),
+        parameters = parameters + other,
+    ) { index, remove ->
+        update { it.moveParameter(service, index.takeIf { index < parameters.size }, remove) }
     }
     if (service.isDefault && id == Mobile.YouTubeSite) Description(stringResource(R.string.clipclean_always_keep_youtube_ids))
 }
@@ -364,48 +359,6 @@ private fun Settings.moveParameter(service: ClipCleanService, index: Int?, remov
             else withDefaultServiceParameterRemoved(id, index, remove)
         else -> if (index == null) withCustomServiceRemovedUnknown(id, remove)
             else withCustomServiceParameterRemoved(id, index, remove)
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
-@Composable
-private fun ClipCleanParameterGroup(
-    title: String,
-    parameters: List<ClipCleanParameter>,
-    removed: Boolean,
-    onToggle: (Int) -> Unit,
-) {
-    Heading(title)
-    val group = parameters.withIndex().filter { it.value.removed == removed }
-    if (group.isEmpty()) Description(stringResource(R.string.clipclean_no_parameters))
-    var details by rememberSaveable { mutableStateOf<Int?>(null) }
-    val colors = MaterialTheme.colorScheme
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        group.forEach { (index, parameter) ->
-            val hasDetails = !parameter.detail.isNullOrEmpty()
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = if (removed) colors.secondaryContainer else colors.surface,
-                contentColor = if (removed) colors.onSecondaryContainer else colors.onSurface,
-                border = if (removed) null else BorderStroke(1.dp, colors.outline),
-            ) {
-                Text(
-                    parameter.name,
-                    modifier = Modifier.heightIn(min = 48.dp).combinedClickable(
-                        role = Role.Button,
-                        onClickLabel = stringResource(if (removed) R.string.clipclean_move_to_keep else R.string.clipclean_move_to_remove),
-                        onLongClickLabel = if (hasDetails) stringResource(R.string.clipclean_long_press_for_details) else null,
-                        onLongClick = if (hasDetails) ({ details = index }) else null,
-                        onClick = { onToggle(index) },
-                    ).padding(horizontal = 12.dp, vertical = 14.dp),
-                )
-            }
-        }
-    }
-    details?.let { index ->
-        parameters.getOrNull(index)?.let { parameter ->
-            ClipCleanDetails(parameter.name, parameter.detail.orEmpty()) { details = null }
-        }
     }
 }
 
