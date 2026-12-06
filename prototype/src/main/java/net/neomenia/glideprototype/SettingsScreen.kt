@@ -34,10 +34,13 @@ internal fun SettingsScreen(state: SettingsState, initialPage: String?, inputSta
     val context = LocalContext.current
     val clipClean = if (page.startsWith(ClipCleanPage.Home)) rememberClipCleanSettings() else null
     val clipCleanService = clipClean?.service(page)
+    val addsClipCleanService = page == ClipCleanPage.Services
+    val hasClipCleanEditor = addsClipCleanService || clipCleanService != null
+    var showClipCleanEditor by rememberSaveable(page) { mutableStateOf(false) }
     val back = {
         page = when {
             page.startsWith("board") -> "入力"
-            page == ClipCleanPage.Common || page == ClipCleanPage.Services -> ClipCleanPage.Home
+            page == ClipCleanPage.Services -> ClipCleanPage.Home
             clipCleanService != null -> ClipCleanPage.Services
             else -> ""
         }
@@ -58,6 +61,21 @@ internal fun SettingsScreen(state: SettingsState, initialPage: String?, inputSta
                     Icon(painterResource(R.drawable.ic_back), "戻る")
                 }
             })
+        },
+        floatingActionButton = {
+            if (hasClipCleanEditor) {
+                val label = when (page) {
+                    ClipCleanPage.Services -> R.string.clipclean_add_custom_service
+                    ClipCleanPage.Common -> R.string.clipclean_edit_common_service
+                    else -> R.string.clipclean_edit_service
+                }
+                FloatingActionButton(onClick = { showClipCleanEditor = true }) {
+                    Icon(
+                        painterResource(if (addsClipCleanService) R.drawable.ic_dictionary_add else R.drawable.ic_edit),
+                        stringResource(label),
+                    )
+                }
+            }
         },
         modifier = Modifier.imePadding(),
     ) { insets ->
@@ -100,10 +118,14 @@ internal fun SettingsScreen(state: SettingsState, initialPage: String?, inputSta
                         }
                         "board0", "board1" -> SymbolBoardSettings(state, page.last().digitToInt()) { page = "入力" }
                         else -> if (clipClean != null) {
-                            ClipCleanSettings(page, clipClean, clipCleanService) { page = it }
+                            ClipCleanSettings(
+                                page, clipClean, clipCleanService,
+                                showEditor = showClipCleanEditor,
+                                closeEditor = { showClipCleanEditor = false },
+                            ) { page = it }
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(if (hasClipCleanEditor) 88.dp else 16.dp))
                 }
             }
         }

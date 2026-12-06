@@ -13,6 +13,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadow.api.Shadow
@@ -353,19 +354,49 @@ class ComposeSettingsTest {
         qualifiers = "w360dp-h800dp-night",
         shadows = [ClipCleanLocalSettingsShadow::class, ClipCleanMobileShadow::class, ClipCleanBridgeSettingsShadow::class],
     )
-    fun clipCleanSettingsRenderInDarkMode() {
+    fun clipCleanSettingsNavigateAndPersistInDarkMode() {
+        ClipCleanBridgeSettingsShadow.reset()
         click("ClipClean（URLパラメータ整理）")
         compose.onNodeWithText("ClipClean").assertIsDisplayed()
-        compose.onNodeWithText("コピーしたURLを自動で整理する").assertIsOff()
-        compose.onNodeWithText("文章や複数行に含まれるURLも整理する").assertIsOn()
+        compose.onNodeWithText("詳細設定").assertHasClickAction()
+        compose.onNodeWithText("デフォルトのサービスを初期化").assertExists()
         capture("compose-settings-clipclean-dark")
 
+        click("詳細設定")
+        compose.onNodeWithText("詳細設定").assertIsDisplayed()
+        compose.onNodeWithContentDescription("サービスを追加").assertHasClickAction()
+        compose.onNodeWithText("共通設定").assertExists()
+        compose.onNodeWithText("Amazon").assertExists()
+        capture("compose-settings-clipclean-details-dark")
+
+        click("Amazon")
+        compose.onNodeWithText("Amazon").assertIsDisplayed()
+        compose.onNodeWithText("amazon.co.jp 他2個").assertExists()
+        capture("compose-settings-clipclean-service-dark")
+        compose.onNodeWithContentDescription("サービスのルールを編集").assertHasClickAction()
+        back()
+        compose.onNodeWithText("詳細設定").assertIsDisplayed()
+
+        compose.onNodeWithText("Amazon").performTouchInput { longClick() }
+        compose.onNodeWithText("サービスを削除").assertIsDisplayed()
+        compose.onNodeWithText("削除").performClick()
+        compose.onNodeWithText("Amazon").assertDoesNotExist()
+
         click("共通設定")
-        compose.onNodeWithText("共通設定を編集").assertIsDisplayed()
+        compose.onNodeWithText("共通設定").assertIsDisplayed()
+        compose.onNodeWithContentDescription("共通設定を編集").assertExists()
+        compose.onNodeWithText("utm_source").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertFalse(ClipCleanBridgeSettingsShadow.savedCommonParameterRemoved(0))
+        }
+        compose.onNodeWithText("utm_source").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertTrue(ClipCleanBridgeSettingsShadow.savedCommonParameterRemoved(0))
+        }
+        back()
+        compose.onNodeWithText("詳細設定").assertIsDisplayed()
         back()
         compose.onNodeWithText("ClipClean").assertIsDisplayed()
-        back()
-        compose.onNodeWithText("ClipClean（URLパラメータ整理）").assertHasClickAction()
     }
 
     @Test fun largeTextKeepsSettingsAndBoardSaveReachable() {
@@ -384,23 +415,77 @@ class ComposeSettingsTest {
 class ClipCleanLocalSettingsShadow {
     @Implementation fun load(): Settings = Shadow.newInstanceOf(Settings::class.java)
     @Implementation fun automaticallyCleanClipboard(): Boolean = false
+    @Implementation fun save(settings: Settings): Boolean {
+        ClipCleanBridgeSettingsShadow.save(settings)
+        return true
+    }
 }
 
 @Implements(Mobile::class)
 class ClipCleanMobileShadow {
     companion object {
         @Implementation @JvmStatic fun __staticInitializer__() = Unit
+        @Implementation @JvmStatic fun siteCount(): Int = 1
     }
 }
 
 @Implements(Settings::class)
 class ClipCleanBridgeSettingsShadow {
+    @RealObject private lateinit var settings: Settings
+
     @Implementation fun __constructor__() = Unit
     @Implementation fun embeddedUrls(): Boolean = true
-    @Implementation fun commonServiceParameterEntries(): String = ""
+    @Implementation fun hasDefaultService(site: Int): Boolean = site == 0 && state(settings).hasAmazon
+    @Implementation fun defaultServiceName(site: Int): String = if (site == 0) "Amazon" else ""
+    @Implementation fun defaultServiceHosts(site: Int): String = "amazon.co.jp\namazon.com\nwww.amazon.co.jp"
+    @Implementation fun defaultServiceParameterEntries(site: Int): String = "tag"
+    @Implementation fun defaultServiceParameterDetail(site: Int, index: Int): String = "Amazon紹介コード"
+    @Implementation fun defaultServiceParameterRemoved(site: Int, index: Int): Boolean = false
+    @Implementation fun defaultServiceRemovesUnknown(site: Int): Boolean = false
+    @Implementation fun defaultServiceChecksRedirect(site: Int): Boolean = false
+    @Implementation fun withoutDefaultService(site: Int): Settings =
+        newSettings(state(settings).copy(hasAmazon = false))
+    @Implementation fun customServiceCount(): Int = 0
+    @Implementation fun commonServiceParameterEntries(): String = "utm_source\nfbclid"
+    @Implementation fun commonServiceParameterDetail(index: Int): String = ""
+    @Implementation fun commonServiceParameterRemoved(index: Int): Boolean =
+        index in state(settings).removedCommonParameters
     @Implementation fun commonServiceRemovesUnknown(): Boolean = false
+    @Implementation fun withCommonServiceParameterRemoved(index: Int, enabled: Boolean): Settings {
+        val current = state(settings)
+        val removed = current.removedCommonParameters.toMutableSet().apply {
+            if (enabled) add(index) else remove(index)
+        }
+        return newSettings(current.copy(removedCommonParameters = removed))
+    }
 
     companion object {
+        private val states = java.util.IdentityHashMap<Settings, FakeClipCleanSettings>()
+        private var savedSettings: FakeClipCleanSettings = FakeClipCleanSettings()
+
         @Implementation @JvmStatic fun __staticInitializer__() = Unit
+
+        @JvmStatic fun reset() {
+            states.clear()
+            savedSettings = FakeClipCleanSettings()
+        }
+
+        @JvmStatic fun save(settings: Settings) {
+            val value = state(settings)
+            savedSettings = value.copy(removedCommonParameters = value.removedCommonParameters.toSet())
+        }
+
+        @JvmStatic fun savedCommonParameterRemoved(index: Int): Boolean = index in savedSettings.removedCommonParameters
+
+        @JvmStatic private fun state(settings: Settings): FakeClipCleanSettings =
+            states.getOrPut(settings) { FakeClipCleanSettings() }
+
+        @JvmStatic private fun newSettings(settings: FakeClipCleanSettings): Settings =
+            Shadow.newInstanceOf(Settings::class.java).also { states[it] = settings }
     }
 }
+
+private data class FakeClipCleanSettings(
+    val removedCommonParameters: Set<Int> = setOf(0),
+    val hasAmazon: Boolean = true,
+)

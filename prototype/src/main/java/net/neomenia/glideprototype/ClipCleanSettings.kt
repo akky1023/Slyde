@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -29,12 +31,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -65,7 +70,8 @@ internal data class ClipCleanService(val index: Int, val isDefault: Boolean, val
 }
 
 internal class ClipCleanSettingsState(val store: LocalSettings) {
-    var settings by mutableStateOf(store.load())
+    // Gomobile's generated Settings.equals considers all Settings wrappers equal.
+    var settings by mutableStateOf(store.load(), referentialEqualityPolicy())
         private set
     var automatic by mutableStateOf(store.automaticallyCleanClipboard())
         private set
@@ -110,6 +116,8 @@ internal fun ClipCleanSettings(
     page: String,
     state: ClipCleanSettingsState,
     service: ClipCleanService?,
+    showEditor: Boolean,
+    closeEditor: () -> Unit,
     navigate: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -129,9 +137,18 @@ internal fun ClipCleanSettings(
             onAutomaticChange = state::setAutomaticCleaning,
             onEmbeddedChange = { checked -> update { it.withEmbeddedUrls(checked) } },
             navigate = navigate,
-        ) { ClipCleanFiles(state, update) }
+        ) {
+            ClipCleanReset(update)
+            ClipCleanFiles(state, update)
+        }
         ClipCleanPage.Services -> ClipCleanServices(state, update, navigate)
-        else -> if (service != null) ClipCleanRules(state, service, update, navigate)
+        else -> if (service != null) ClipCleanRules(state, service, update)
+    }
+    val adding = page == ClipCleanPage.Services
+    if (showEditor && (adding || service != null)) {
+        ClipCleanEditor(state, service, onDismiss = closeEditor) {
+            if (adding) navigate("${ClipCleanPage.Services}/custom/${state.settings.customServiceCount() - 1}")
+        }
     }
 }
 
@@ -152,11 +169,22 @@ internal fun ClipCleanHome(
     SettingsSwitch(stringResource(R.string.clipclean_auto_clean_clipboard), automatic, onChange = onAutomaticChange)
     SettingsSwitch(stringResource(R.string.clipclean_embedded_urls), embedded, onChange = onEmbeddedChange)
     Heading(stringResource(R.string.clipclean_rules_section))
-    SettingsLink(stringResource(R.string.clipclean_common_service)) { navigate(ClipCleanPage.Common) }
-    Description(stringResource(R.string.clipclean_common_scope))
     SettingsLink(stringResource(R.string.clipclean_service_list)) { navigate(ClipCleanPage.Services) }
-    Description(stringResource(R.string.clipclean_service_scope))
     files()
+}
+
+@Composable
+private fun ClipCleanReset(update: ((Settings) -> Settings) -> Boolean) {
+    var reset by rememberSaveable { mutableStateOf(false) }
+    SettingsLink(stringResource(R.string.clipclean_reset_default_services)) { reset = true }
+    if (reset) {
+        ClipCleanConfirm(
+            stringResource(R.string.clipclean_reset_default_services),
+            stringResource(R.string.clipclean_reset_default_services_confirmation),
+            stringResource(R.string.clipclean_reset),
+            onDismiss = { reset = false },
+        ) { if (update(Settings::resetDefaultServices)) reset = false }
+    }
 }
 
 @Composable
@@ -225,25 +253,44 @@ private fun ClipCleanServices(
     update: ((Settings) -> Settings) -> Boolean,
     navigate: (String) -> Unit,
 ) {
-    var add by rememberSaveable { mutableStateOf(false) }
-    var reset by rememberSaveable { mutableStateOf(false) }
-    SettingsLink(stringResource(R.string.clipclean_add_custom_service)) { add = true }
+    var deletePage by rememberSaveable { mutableStateOf<String?>(null) }
+    ClipCleanServiceRow(stringResource(R.string.clipclean_common_service)) { navigate(ClipCleanPage.Common) }
     if (state.services.isEmpty()) Description(stringResource(R.string.clipclean_no_services))
-    state.services.forEach { service -> SettingsLink(service.name) { navigate(service.page) } }
-    Heading(stringResource(R.string.clipclean_default_services_section))
-    SettingsLink(stringResource(R.string.clipclean_reset_default_services)) { reset = true }
-    if (add) {
-        ClipCleanEditor(state, null, onDismiss = { add = false }) {
-            navigate("${ClipCleanPage.Services}/custom/${state.settings.customServiceCount() - 1}")
+    state.services.forEach { service ->
+        ClipCleanServiceRow(service.name, onLongClick = { deletePage = service.page }) {
+            navigate(service.page)
         }
     }
-    if (reset) {
+    deletePage?.let(state::service)?.let { service ->
         ClipCleanConfirm(
-            stringResource(R.string.clipclean_reset_default_services),
-            stringResource(R.string.clipclean_reset_default_services_confirmation),
-            stringResource(R.string.clipclean_reset),
-            onDismiss = { reset = false },
-        ) { if (update(Settings::resetDefaultServices)) reset = false }
+            stringResource(R.string.clipclean_delete_service),
+            stringResource(R.string.clipclean_delete_service_confirmation, service.name),
+            stringResource(R.string.clipclean_delete),
+            onDismiss = { deletePage = null },
+        ) {
+            if (update {
+                if (service.isDefault) it.withoutDefaultService(service.index)
+                else it.withoutCustomService(service.index)
+            }) deletePage = null
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ClipCleanServiceRow(name: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).combinedClickable(
+            role = Role.Button,
+            onLongClickLabel = if (onLongClick != null) stringResource(R.string.clipclean_delete_service) else null,
+            onLongClick = onLongClick,
+            onClick = onClick,
+        ).padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Icon(painterResource(R.drawable.ic_chevron_right), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -254,13 +301,10 @@ private fun ClipCleanRules(
     state: ClipCleanSettingsState,
     service: ClipCleanService,
     update: ((Settings) -> Settings) -> Boolean,
-    navigate: (String) -> Unit,
 ) {
     val settings = state.settings
     val id = service.index
     val common = id < 0
-    var edit by rememberSaveable { mutableStateOf(false) }
-    var delete by rememberSaveable { mutableStateOf(false) }
     val entries = if (common) settings.commonServiceParameterEntries() else service.parameters(settings)
     val parameters = entries.lineSequence().filter { it.isNotEmpty() }.mapIndexed { index, name ->
         when {
@@ -274,13 +318,16 @@ private fun ClipCleanRules(
         service.isDefault -> settings.defaultServiceRemovesUnknown(id)
         else -> settings.customServiceRemovesUnknown(id)
     }
-    Description(stringResource(if (common) R.string.clipclean_common_scope else R.string.clipclean_rules_precedence))
-    SettingsLink(stringResource(if (common) R.string.clipclean_edit_common_service else R.string.clipclean_edit_service)) { edit = true }
-    if (!common) {
-        var showHosts by rememberSaveable { mutableStateOf(false) }
-        val hosts = service.hosts(settings)
-        SettingsLink(stringResource(R.string.clipclean_registered_hosts_title)) { showHosts = true }
-        if (showHosts) ClipCleanDetails(stringResource(R.string.clipclean_registered_hosts_title), hosts) { showHosts = false }
+    if (common) {
+        Description(stringResource(R.string.clipclean_common_scope))
+    } else {
+        val hosts = service.hosts(settings).lineSequence().filter { it.isNotBlank() }.toList()
+        val representative = hosts.firstOrNull { !it.startsWith('/') } ?: hosts.firstOrNull()
+        if (representative != null) {
+            Description(if (hosts.size == 1) representative
+                else stringResource(R.string.clipclean_host_summary, representative, hosts.size - 1))
+        }
+        Description(stringResource(R.string.clipclean_rules_precedence))
         SettingsSwitch(
             "削除前に最終遷移先を確認する",
             if (service.isDefault) settings.defaultServiceChecksRedirect(id) else settings.customServiceChecksRedirect(id),
@@ -306,21 +353,6 @@ private fun ClipCleanRules(
         update { it.moveParameter(service, index.takeIf { index < parameters.size }, true) }
     }
     if (service.isDefault && id == Mobile.YouTubeSite) Description(stringResource(R.string.clipclean_always_keep_youtube_ids))
-    if (!common) SettingsLink(stringResource(R.string.clipclean_delete_service)) { delete = true }
-
-    if (edit) ClipCleanEditor(state, service, onDismiss = { edit = false }) { edit = false }
-    if (delete) {
-        ClipCleanConfirm(
-            stringResource(R.string.clipclean_delete_service),
-            stringResource(R.string.clipclean_delete_service_confirmation, service.name),
-            stringResource(R.string.clipclean_delete),
-            onDismiss = { delete = false },
-        ) {
-            if (update { if (service.isDefault) it.withoutDefaultService(id) else it.withoutCustomService(id) }) {
-                navigate(ClipCleanPage.Services)
-            }
-        }
-    }
 }
 
 private fun Settings.moveParameter(service: ClipCleanService, index: Int?, remove: Boolean): Settings {

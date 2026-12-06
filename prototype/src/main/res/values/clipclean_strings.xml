@@ -6,15 +6,13 @@
     <string name="clipclean_embedded_urls">文章や複数行に含まれるURLも整理する</string>
     <string name="clipclean_rules_section">URLの整理ルール</string>
     <string name="clipclean_common_scope">すべてのサイトのURLに使うルール</string>
-    <string name="clipclean_service_list">サービス別の設定</string>
-    <string name="clipclean_service_scope">サイトごとにURLの対象範囲やパラメータを設定</string>
+    <string name="clipclean_service_list">詳細設定</string>
     <string name="clipclean_rules_precedence">このサービスで個別に指定したパラメータは、共通設定より優先されます。</string>
     <string name="clipclean_parameter_toggle_help">パラメータをタップすると「削除する」と「残す」が切り替わります。</string>
     <string name="clipclean_settings_files">設定ファイル</string>
     <string name="clipclean_export_settings">設定をファイルに保存</string>
     <string name="clipclean_import_settings">ファイルから設定を読み込む</string>
     <string name="clipclean_no_services">サービスがありません。追加するか、デフォルトのサービスを初期化してください。</string>
-    <string name="clipclean_default_services_section">デフォルトのサービス</string>
     <string name="clipclean_auto_clean_clipboard">コピーしたURLを自動で整理する</string>
     <string name="clipclean_always_keep_youtube_ids">動画IDとプレイリスト自体のIDは常に保持</string>
     <string name="clipclean_remove_parameters">削除するパラメータ</string>
@@ -28,7 +26,7 @@
     <string name="clipclean_reset_default_services">デフォルトのサービスを初期化</string>
     <string name="clipclean_reset_default_services_confirmation">デフォルトのサービスへの編集、削除、パラメータの設定を初期状態に戻します。自分で追加したサービスは残ります。</string>
     <string name="clipclean_reset">初期化</string>
-    <string name="clipclean_registered_hosts_title">対象URLのルール</string>
+    <string name="clipclean_host_summary">%1$s 他%2$d個</string>
     <string name="clipclean_long_press_for_details">長押しで詳細を表示</string>
     <string name="clipclean_add_custom_service">サービスを追加</string>
     <string name="clipclean_edit_service">サービスのルールを編集</string>
