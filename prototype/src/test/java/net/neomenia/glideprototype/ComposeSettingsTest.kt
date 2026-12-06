@@ -35,8 +35,8 @@ class ComposeSettingsTest {
         }
     }
 
-    @Test fun homeOffersFourGroupsAndBoardSaveReturnsToInput() {
-        listOf("入力", "変換", "表示", "このアプリについて").forEach {
+    @Test fun homeOffersSettingsLinksAndBoardSaveReturnsToInput() {
+        listOf("入力", "変換", "表示", "このアプリについて", "ClipClean（URLパラメータ整理）").forEach {
             compose.onNodeWithText(it).assertHasClickAction()
         }
         compose.onNodeWithText("入力を練習する").assertDoesNotExist()

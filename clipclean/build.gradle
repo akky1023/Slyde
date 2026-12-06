@@ -1,0 +1,88 @@
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'clipclean.android'
+    compileSdk 35
+    ndkVersion '28.2.13676358'
+    if (providers.gradleProperty('zenzNdkPath').isPresent()) {
+        ndkPath providers.gradleProperty('zenzNdkPath').get()
+    }
+    defaultConfig {
+        minSdk 26
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets {
+        main.jniLibs.srcDir layout.buildDirectory.dir('generated/bridge/jni')
+        main.resources.srcDir layout.projectDirectory.dir('notices')
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+def goSource = layout.projectDirectory.dir('go')
+def toolsDir = layout.buildDirectory.dir('go-tools')
+def gobindName = System.getProperty('os.name').startsWith('Windows') ? 'gobind.exe' : 'gobind'
+def gobind = toolsDir.map { it.file(gobindName) }
+def goAar = layout.buildDirectory.file('go/clipclean.aar')
+def goSourceJar = layout.buildDirectory.file('go/clipclean-sources.jar')
+def goModuleFiles = files(goSource.file('go.mod'), goSource.file('go.sum'))
+def goVersion = providers.exec { commandLine 'go', 'version' }.standardOutput.asText
+
+def buildGobind = tasks.register('buildGobind', Exec) {
+    inputs.files(goModuleFiles)
+    inputs.property('goVersion', goVersion)
+    outputs.file(gobind)
+    workingDir goSource.asFile
+    environment 'GOWORK', 'off'
+    commandLine 'go', 'build', '-o', gobind.get().asFile, 'golang.org/x/mobile/cmd/gobind'
+}
+
+def sdkDirectory = androidComponents.sdkComponents.sdkDirectory
+def ndkDirectory = androidComponents.sdkComponents.ndkDirectory
+def bindGo = tasks.register('bindGo', Exec) {
+    dependsOn buildGobind
+    inputs.files(goModuleFiles, gobind, fileTree(goSource.asFile) {
+        include 'core/*.go', 'mobile/*.go'
+        exclude '**/*_test.go'
+    })
+    inputs.property('goVersion', goVersion)
+    inputs.property('sdkDirectory', sdkDirectory.map { it.asFile.absolutePath })
+    inputs.property('ndkDirectory', ndkDirectory.map { it.asFile.absolutePath })
+    outputs.files(goAar, goSourceJar)
+    workingDir goSource.asFile
+    environment 'GOWORK', 'off'
+    def javaBin = new File(System.getProperty('java.home'), 'bin')
+    environment 'PATH', [toolsDir.get().asFile, javaBin, System.getenv('PATH')].join(File.pathSeparator)
+    doFirst {
+        environment 'ANDROID_HOME', sdkDirectory.get().asFile
+        environment 'ANDROID_NDK_HOME', ndkDirectory.get().asFile
+        goAar.get().asFile.parentFile.mkdirs()
+    }
+    commandLine 'go', 'tool', 'gomobile', 'bind', '-trimpath', '-target=android',
+            '-androidapi=26', '-javapkg=clipclean.bridge', '-o', goAar.get().asFile, './mobile'
+}
+
+// Package the generated JNI libraries and classes with this Android library.
+def unpackBridge = tasks.register('unpackBridge', Sync) {
+    dependsOn bindGo
+    from({ zipTree(goAar.get().asFile) }) {
+        include 'classes.jar', 'jni/**'
+    }
+    into layout.buildDirectory.dir('generated/bridge')
+}
+
+tasks.named('preBuild') {
+    dependsOn unpackBridge
+}
+
+dependencies {
+    implementation files(layout.buildDirectory.file('generated/bridge/classes.jar')).builtBy(unpackBridge)
+}

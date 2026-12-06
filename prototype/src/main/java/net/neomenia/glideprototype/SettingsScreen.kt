@@ -72,6 +72,9 @@ internal fun SettingsScreen(state: SettingsState, initialPage: String?, inputSta
                             listOf("入力", "変換", "表示", "このアプリについて").forEach { name ->
                                 SettingsLink(name) { page = name }
                             }
+                            SettingsLink("ClipClean（URLパラメータ整理）") {
+                                context.startActivity(Intent(context, clipclean.android.MainActivity::class.java))
+                            }
                         }
                         "入力" -> InputSettings(state) { page = it }
                         "変換" -> ConversionSettings(state)

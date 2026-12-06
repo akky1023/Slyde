@@ -14,6 +14,10 @@ Android 8.0以降のarm64-v8a／x86_64端末に対応．[Releases](https://githu
 
 [カスタム辞書](docs/USER_DICTIONARY.md)は設定の「変換」から管理できます．Mozc／Google日本語入力のテキスト辞書を取り込めます．
 
+## ClipClean
+
+私のプロジェクトの[ClipClean](https://github.com/akky1023/clipclean/)を組み込んでみています．一応デモなのでたいしてUIが見やすくないのですが，とりあえず使えはするはずです．使い方はそちらのREADMEを参照してください．
+
 ## 使用している技術・ライセンス
 
 Slyde本体は[MIT License](LICENSE)で公開しています．同梱の辞書・モデル・フォントなどには，それぞれのライセンスが適用されます．

@@ -7,10 +7,7 @@ import android.widget.*;
 
 /** Settings replace both the candidate strip and the input keys inside the IME. */
 final class ImeSettingsMenu extends LinearLayout {
-    ImeSettingsMenu(Context context,Runnable back,Runnable adjust,Runnable settings){
-        this(context,back,adjust,settings,()->{},()->{});
-    }
-    ImeSettingsMenu(Context context,Runnable back,Runnable adjust,Runnable settings,Runnable dictionary,Runnable floatingChanged){
+    ImeSettingsMenu(Context context,Runnable back,Runnable adjust,Runnable settings,Runnable dictionary,Runnable floatingChanged,Runnable cleanClipboard){
         super(context);setOrientation(VERTICAL);
         setContentDescription("キーボード設定一覧");
         int size=Math.round(48*getResources().getDisplayMetrics().density);
@@ -34,6 +31,7 @@ final class ImeSettingsMenu extends LinearLayout {
         LinearLayout items=new LinearLayout(context);items.setOrientation(VERTICAL);scroll.addView(items);
         item(items,"キーボードの大きさ/位置変更",adjust);
         item(items,"ユーザー辞書",dictionary);
+        item(items,"クリップボードのURLを整える",cleanClipboard);
         item(items,"その他の設定",settings);
         refreshColors();
     }

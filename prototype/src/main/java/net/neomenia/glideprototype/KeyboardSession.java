@@ -15,6 +15,7 @@ import net.neomenia.inputcore.ConversionForms;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
+import clipclean.android.ClipboardActions;
 
 /** Input and conversion session for the system IME. */
 final class KeyboardSession extends ContextWrapper implements GlideKeyboardView.Listener {
@@ -68,7 +69,9 @@ final class KeyboardSession extends ContextWrapper implements GlideKeyboardView.
             closeSettings();startActivity(new Intent(this,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         },()->{
             closeSettings();startActivity(new Intent(this,UserDictionaryActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        },()->{closeSettings();keyboard.cancelTouches();dock.reloadPreferences();});
+        },()->{closeSettings();keyboard.cancelTouches();dock.reloadPreferences();},()->{
+            closeSettings();ClipboardActions.cleanFromClipboard(this);
+        });
         settings.setVisibility(View.GONE);view.addView(settings,new LinearLayout.LayoutParams(-1,0));
         zenz=ZenzRuntime.get(this);if(getPreferences(0).getBoolean("zenzEnabled",true))warmupZenz();
         worker.execute(()->{
