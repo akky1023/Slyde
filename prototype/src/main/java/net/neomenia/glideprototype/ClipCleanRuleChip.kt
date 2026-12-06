@@ -110,13 +110,13 @@ internal fun ClipCleanRuleChip(
                 MaterialTheme.colorScheme.outline,
             ),
         ) {
-            Text(
-                text = name,
-                modifier = Modifier.defaultMinSize(minHeight = 30.dp)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-            )
+            Box(
+                modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(name, fontSize = 14.sp, lineHeight = 20.sp)
+            }
         }
 
         if (onClick != null && detailsVisible && !detail.isNullOrEmpty()) {

@@ -1,7 +1,7 @@
 package net.neomenia.glideprototype
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.EaseInOutCubic
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -26,8 +26,6 @@ internal data class ClipCleanParameter(val name: String, val detail: String?, va
 
 private data class ChipMove(val index: Int, val name: String, val destinationRemoved: Boolean)
 
-private val chipEasing = Easing { t -> t * t * (3f - 2f * t) }
-
 @Composable
 internal fun ClipCleanParameterGroups(
     removeTitle: String,
@@ -45,9 +43,9 @@ internal fun ClipCleanParameterGroups(
     val sourceStyle by remember(progress) { derivedStateOf { progress.value < 2f } }
     LaunchedEffect(move, currentMove) {
         if (currentMove != null) {
-            progress.animateTo(1f, tween(75, easing = chipEasing))
-            progress.animateTo(2f, tween(130, easing = chipEasing))
-            progress.animateTo(3f, tween(80, easing = chipEasing))
+            progress.animateTo(1f, tween(75, easing = EaseInOutCubic))
+            progress.animateTo(2f, tween(130, easing = EaseInOutCubic))
+            progress.animateTo(3f, tween(80, easing = EaseInOutCubic))
         }
         move = null
     }
