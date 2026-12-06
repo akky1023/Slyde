@@ -303,7 +303,11 @@ public class ImeSettingsInteractionTest {
             session.cancelLayoutEdit();session.action("settings");items.getChildAt(1).performClick();
             android.content.Intent dictionaryIntent=shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity();
             assertEquals(UserDictionaryActivity.class.getName(),dictionaryIntent.getComponent().getClassName());assertEquals(View.GONE,menu.getVisibility());
-            session.action("settings");items.getChildAt(2).performClick();
+            session.action("settings");
+            ArrayList<View> settingsButtons=new ArrayList<>();
+            menu.findViewsWithText(settingsButtons,"その他の設定",View.FIND_VIEWS_WITH_TEXT);
+            assertEquals(1,settingsButtons.size());
+            settingsButtons.get(0).performClick();
             android.content.Intent intent=shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity();
             assertEquals(SettingsActivity.class.getName(),intent.getComponent().getClassName());
         }finally{session.destroy();}

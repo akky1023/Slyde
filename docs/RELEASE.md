@@ -64,7 +64,7 @@ Actionsの「Release Please」を手動実行し、`build-apk` をONにすると
 
 ### ローカルビルド
 
-JDK 17、Android SDK 35、NDK 28.2.13676358、CMake 3.22.1、Gradle 8.11.1を用意します。zenzソースの準備方法は `zenz/README.md` を参照してください。
+JDK 17、Android SDK 35、NDK 28.2.13676358、CMake 3.22.1、Gradle 8.11.1を用意します。ClipCleanのビルドにはPATH上にGo 1.26以降が必要です。zenzソースの準備方法は `zenz/README.md` を参照してください。
 
 ```powershell
 ./scripts/build-release.ps1 -JavaHome 'JDKのパス' -AndroidSdk 'SDKのパス' -GradleExecutable 'gradle.batのパス'
