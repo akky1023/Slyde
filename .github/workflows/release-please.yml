@@ -15,9 +15,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: release-please-${{ github.ref }}
@@ -29,7 +27,12 @@ env:
 
 jobs:
   release:
+    if: ${{ inputs.build-apk != true && inputs.release-tag == '' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
@@ -42,12 +45,10 @@ jobs:
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-          skip-github-release: ${{ inputs.build-apk || inputs.release-tag != '' }}
-          skip-github-pull-request: ${{ inputs.build-apk || inputs.release-tag != '' }}
 
   test:
     needs: release
-    if: needs.release.outputs.release_created == 'true' || inputs.build-apk == true || inputs.release-tag != ''
+    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || inputs.build-apk || inputs.release-tag != '') }}
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
@@ -57,36 +58,55 @@ jobs:
         with:
           ref: ${{ needs.release.outputs.sha || inputs.release-tag || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
-        with:
-          go-version-file: clipclean/go/go.mod
-          cache-dependency-path: clipclean/go/go.sum
-      - name: Select JDK and SDK
+      - &select-tools
+        name: Select JDK and locate Android tools
         id: paths
         shell: pwsh
         run: |
           "JAVA_HOME=$env:JAVA_HOME_17_X64" >> $env:GITHUB_ENV
           "sdk=$env:ANDROID_HOME" >> $env:GITHUB_OUTPUT
-      - name: Cache Android native tools
+          $nativePackages = 'ndk/28.2.13676358', 'cmake/3.22.1'
+          $missing = $nativePackages | Where-Object { -not (Test-Path "$env:ANDROID_HOME/$_/source.properties") }
+          "missing-native=$([bool]$missing)" >> $env:GITHUB_OUTPUT
+          if (Test-Path 'clipclean/go/go.mod') {
+            $version = (Select-String '^go (\S+)$' 'clipclean/go/go.mod').Matches.Groups[1].Value
+            "go-version=~$version" >> $env:GITHUB_OUTPUT
+          }
+      - &setup-go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        if: steps.paths.outputs.go-version != ''
+        with:
+          go-version: ${{ steps.paths.outputs.go-version }}
+          cache-dependency-path: clipclean/go/go.sum
+      - &cache-native-tools
+        name: Cache Android native tools
+        if: steps.paths.outputs.missing-native == 'True'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ${{ steps.paths.outputs.sdk }}/ndk/28.2.13676358
             ${{ steps.paths.outputs.sdk }}/cmake/3.22.1
           key: android-native-${{ runner.os }}-28.2.13676358-3.22.1
-      - name: Install Android build tools
+      - &install-sdk
+        name: Install missing Android build tools
         shell: pwsh
         run: |
-          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
-          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
-          if ($LASTEXITCODE -ne 0) { throw 'Android SDK setup failed' }
-      - name: Set up Gradle cache
+          $packages = 'platforms/android-35', 'build-tools/35.0.0', 'ndk/28.2.13676358', 'cmake/3.22.1'
+          $missing = @($packages | Where-Object { -not (Test-Path "$env:ANDROID_HOME/$_/source.properties") } |
+            ForEach-Object { $_ -replace '/', ';' })
+          if ($missing.Count) {
+            & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" @missing
+            if ($LASTEXITCODE -ne 0) { throw 'Android SDK setup failed' }
+          }
+      - &setup-gradle
+        name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           cache-read-only: false
           # Disposable runners do not need a second Gradle invocation for cleanup.
           cache-cleanup: never
-      - name: Cache zenz source and model
+      - &cache-zenz
+        name: Cache zenz source and model
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -97,12 +117,13 @@ jobs:
         shell: pwsh
         run: ./scripts/prepare-zenz.ps1
       - name: Test ClipClean core
+        if: steps.paths.outputs.go-version != ''
         working-directory: clipclean/go
         run: go test ./...
       - name: Run all unit tests
         shell: pwsh
         run: |
-          ./gradlew.bat :input-core:test --rerun :sumire-engine:test --rerun :prototype:testDebugUnitTest --rerun --no-daemon --console=plain
+          ./gradlew.bat :input-core:test :sumire-engine:test :prototype:testDebugUnitTest --no-daemon --console=plain
           if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed' }
       - name: Save test reports
         if: always()
@@ -115,12 +136,14 @@ jobs:
           retention-days: 14
 
   build-apk:
-    needs: [release, test]
-    if: needs.release.outputs.release_created == 'true' || inputs.build-apk == true || inputs.release-tag != ''
+    needs: release
+    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || inputs.build-apk || inputs.release-tag != '') }}
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.apk.outputs.artifact-id }}
     defaults:
       run:
         shell: pwsh
@@ -129,51 +152,19 @@ jobs:
         with:
           ref: ${{ needs.release.outputs.sha || inputs.release-tag || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
-        with:
-          go-version-file: clipclean/go/go.mod
-          cache-dependency-path: clipclean/go/go.sum
-      - name: Select JDK and SDK
-        id: paths
-        shell: pwsh
-        run: |
-          "JAVA_HOME=$env:JAVA_HOME_17_X64" >> $env:GITHUB_ENV
-          "sdk=$env:ANDROID_HOME" >> $env:GITHUB_OUTPUT
-      - name: Cache Android native tools
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            ${{ steps.paths.outputs.sdk }}/ndk/28.2.13676358
-            ${{ steps.paths.outputs.sdk }}/cmake/3.22.1
-          key: android-native-${{ runner.os }}-28.2.13676358-3.22.1
-      - name: Install Android build tools
-        shell: pwsh
-        run: |
-          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
-          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
-          if ($LASTEXITCODE -ne 0) { throw 'Android SDK setup failed' }
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-        with:
-          cache-read-only: false
-          cache-cleanup: never
-      - name: Cache zenz source and model
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            .tools/zenz-source
-            prototype/src/main/assets/zenz/*.gguf
-          key: zenz-inputs-${{ hashFiles('scripts/prepare-zenz.ps1') }}
-      - name: Verify zenz inputs
-        shell: pwsh
-        run: ./scripts/prepare-zenz.ps1
+      - *select-tools
+      - *setup-go
+      - *cache-native-tools
+      - *install-sdk
+      - *setup-gradle
+      - *cache-zenz
       - name: Cache native compilation
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             zenz/.cxx
             zenz/build/intermediates/cxx
-          key: zenz-native-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties', 'scripts/prepare-zenz.ps1', 'zenz/src/main/cpp/**') }}
+          key: zenz-native-v2-${{ runner.os }}-${{ hashFiles('build.gradle', 'settings.gradle', 'zenz/build.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties', 'scripts/prepare-zenz.ps1', 'zenz/src/main/cpp/**') }}
       - name: Build and verify signed APK
         env:
           GLIDE_KEYSTORE_BASE64: ${{ secrets.GLIDE_KEYSTORE_BASE64 }}
@@ -185,6 +176,7 @@ jobs:
           if ((Get-Command ./scripts/build-ci-release.ps1).Parameters.ContainsKey('SkipTests')) { $buildArgs.SkipTests = $true }
           ./scripts/build-ci-release.ps1 @buildArgs
       - name: Save verified APK and checksum
+        id: apk
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Slyde-release-apk
@@ -193,13 +185,25 @@ jobs:
             dist/Slyde-*.apk.sha256
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
+
+  publish-apk:
+    needs: [release, test, build-apk]
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.build-apk.result == 'success' && (needs.release.outputs.release_created == 'true' || inputs.release-tag != '') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          artifact-ids: ${{ needs.build-apk.outputs.artifact-id }}
+          path: dist
       - name: Attach APK and checksum to GitHub Release
-        if: needs.release.outputs.release_created == 'true' || inputs.release-tag != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.release.outputs.tag_name || inputs.release-tag }}
         run: |
-          $assets = Get-ChildItem -LiteralPath dist -File | Where-Object Name -Match '^Slyde-.*\.apk(\.sha256)?$'
-          & gh release upload $env:RELEASE_TAG @($assets.FullName)
-          if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed' }
+          cd dist
+          sha256sum --check Slyde-*.apk.sha256
+          gh release upload "$RELEASE_TAG" Slyde-*.apk Slyde-*.apk.sha256
