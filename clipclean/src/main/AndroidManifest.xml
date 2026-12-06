@@ -2,11 +2,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application>
         <activity
-            android:name="clipclean.android.MainActivity"
-            android:exported="false"
-            android:label="ClipClean"
-            android:theme="@style/ClipCleanTheme" />
-        <activity
             android:name="clipclean.android.ShareActivity"
             android:excludeFromRecents="true"
             android:exported="true"
