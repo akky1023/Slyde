@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="auto_clean_clipboard">コピーしたURLを自動で整理する</string>
     <string name="always_keep_youtube_ids">動画IDとプレイリスト自体のIDは常に保持</string>
     <string name="remove_parameters">削除するパラメータ</string>
     <string name="keep_parameters">削除しないパラメータ</string>

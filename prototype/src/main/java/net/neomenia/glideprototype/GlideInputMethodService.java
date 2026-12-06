@@ -7,10 +7,12 @@ import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.view.WindowCompat;
+import clipclean.android.ClipboardAutoCleaner;
 
 public final class GlideInputMethodService extends InputMethodService {
     private KeyboardSession session;
     private ImeComposeOwner composeOwner;
+    private ClipboardAutoCleaner clipboardAutoCleaner;
     private String lastEditorPackage;
     @Override public void onCreate(){
         setTheme(android.R.style.Theme_Material_Light_NoActionBar);super.onCreate();
@@ -20,6 +22,7 @@ public final class GlideInputMethodService extends InputMethodService {
         // A transparent background alone must not leave an opaque backing surface.
         getWindow().getWindow().setFormat(android.graphics.PixelFormat.TRANSLUCENT);
         applyWindowColors();
+        clipboardAutoCleaner=new ClipboardAutoCleaner(this);
     }
     private void applyWindowColors(){
         android.view.Window window=getWindow().getWindow();
@@ -89,5 +92,10 @@ public final class GlideInputMethodService extends InputMethodService {
         super.onUpdateSelection(oldStart,oldEnd,newStart,newEnd,candidatesStart,candidatesEnd);
         if(session!=null)session.selectionChanged(newStart,newEnd,candidatesEnd);
     }
-    @Override public void onDestroy(){if(session!=null)session.destroy();composeOwner.destroy();super.onDestroy();}
+    @Override public void onDestroy(){
+        if(clipboardAutoCleaner!=null)clipboardAutoCleaner.close();
+        if(session!=null)session.destroy();
+        composeOwner.destroy();
+        super.onDestroy();
+    }
 }
