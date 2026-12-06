@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.0](https://github.com/akky1023/Slyde/compare/v1.5.0...v1.6.0) (2026-12-06)
+
+
+### Features
+
+* add automatic ClipClean cleanup ([1072928](https://github.com/akky1023/Slyde/commit/1072928808b75146abc2981768234a946a53aae2))
+* integrate ClipClean into Slyde ([5779e21](https://github.com/akky1023/Slyde/commit/5779e212709fe5f9ee0476035078629be958dc4d))
+
 ## [1.5.0](https://github.com/akky1023/Slyde/compare/v1.4.0...v1.5.0) (2026-12-04)
 
 
