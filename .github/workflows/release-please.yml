@@ -2,7 +2,7 @@ name: Release Please
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'codex/slyde-ci-speed-benchmark']
   workflow_dispatch:
     inputs:
       build-apk:
@@ -27,7 +27,7 @@ env:
 
 jobs:
   release:
-    if: ${{ inputs.build-apk != true && inputs.release-tag == '' }}
+    if: ${{ github.ref_name != 'codex/slyde-ci-speed-benchmark' && inputs.build-apk != true && inputs.release-tag == '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -48,7 +48,7 @@ jobs:
 
   test:
     needs: release
-    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || inputs.build-apk || inputs.release-tag != '') }}
+    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || github.ref_name == 'codex/slyde-ci-speed-benchmark' || inputs.build-apk || inputs.release-tag != '') }}
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
@@ -137,7 +137,7 @@ jobs:
 
   build-apk:
     needs: release
-    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || inputs.build-apk || inputs.release-tag != '') }}
+    if: ${{ !cancelled() && (needs.release.outputs.release_created == 'true' || github.ref_name == 'codex/slyde-ci-speed-benchmark' || inputs.build-apk || inputs.release-tag != '') }}
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
