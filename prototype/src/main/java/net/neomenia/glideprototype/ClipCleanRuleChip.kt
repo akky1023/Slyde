@@ -94,12 +94,13 @@ internal fun ClipCleanRuleChip(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .then(clickModifier)
             .semantics(mergeDescendants = true) {},
         contentAlignment = Alignment.Center,
     ) {
         Surface(
+            modifier = Modifier.widthIn(min = 48.dp),
             shape = CircleShape,
             color = if (removed) MaterialTheme.colorScheme.secondaryContainer
                 else MaterialTheme.colorScheme.surface,

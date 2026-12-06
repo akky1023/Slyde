@@ -520,7 +520,7 @@ class ClipCleanBridgeSettingsShadow {
     @Implementation fun hasDefaultService(site: Int): Boolean = site == 0 && state(settings).hasAmazon
     @Implementation fun defaultServiceName(site: Int): String = if (site == 0) "Amazon" else ""
     @Implementation fun defaultServiceHosts(site: Int): String = "amazon.co.jp\namazon.com\nwww.amazon.co.jp"
-    @Implementation fun defaultServiceParameterEntries(site: Int): String = "tag"
+    @Implementation fun defaultServiceParameterEntries(site: Int): String = "tag\nt\nref_src"
     @Implementation fun defaultServiceParameterDetail(site: Int, index: Int): String = "Amazon紹介コード"
     @Implementation fun defaultServiceParameterRemoved(site: Int, index: Int): Boolean = false
     @Implementation fun defaultServiceRemovesUnknown(site: Int): Boolean = false
